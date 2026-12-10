@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help Desk Ticket System</title>
+<style>
+  :root { --bg:#f2f5f4; --card:#fff; --ink:#14211f; --muted:#4d5f5c; --line:#cfd9d6; --accent:#0f5c5a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1a19; --card:#162523; --ink:#e8f0ee; --muted:#a3b5b1; --line:#2c403d; --accent:#5cc4bf; }
+  }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 18px 60px; }
+  form, .ticket { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:12px; }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input, textarea, select { width:100%; padding:8px; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; font-weight:600; padding:8px 14px; margin-top:12px; border-radius:6px; border:1.5px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; }
+  button.plain { background:transparent; color:var(--accent); margin:8px 8px 0 0; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:22px 0 10px; }
+  .bar select { width:auto; }
+  .meta { color:var(--muted); font-size:0.9rem; }
+  .High { border-left:5px solid #c0392b; } .Medium { border-left:5px solid #d68910; } .Low { border-left:5px solid #2e8b57; }
+  .Resolved h3 { text-decoration:line-through; opacity:0.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Help Desk Tickets</h1>
+
+  <form id="form">
+    <label for="title">Issue title</label>
+    <input id="title" required maxlength="80" placeholder="e.g. Printer on level 2 not working">
+    <label for="desc">Details</label>
+    <textarea id="desc" rows="3" placeholder="What happened? What have you tried?"></textarea>
+    <label for="priority">Priority</label>
+    <select id="priority"><option>Low</option><option selected>Medium</option><option>High</option></select>
+    <button type="submit">Create ticket</button>
+  </form>
+
+  <div class="bar">
+    <strong id="count"></strong>
+    <label for="filter" class="meta">Show
+      <select id="filter"><option>All</option><option>Open</option><option>In progress</option><option>Resolved</option></select>
+    </label>
+  </div>
+  <div id="list"></div>
+</main>
+
+<script>
+  // Tickets are saved in the browser (localStorage), so they stay after a refresh.
+  let tickets = JSON.parse(localStorage.getItem("tickets") || "[]");
+  const list = document.getElementById("list");
+
+  function save() { localStorage.setItem("tickets", JSON.stringify(tickets)); }
+
+  function show() {
+    const filter = document.getElementById("filter").value;
+    const rank = { High: 0, Medium: 1, Low: 2 };
+    const shown = tickets
+      .filter(t => filter === "All" || t.status === filter)
+      .sort((a, b) => rank[a.priority] - rank[b.priority]);   // high priority first
+
+    document.getElementById("count").textContent = shown.length + " ticket(s)";
+    list.innerHTML = "";
+
+    shown.forEach(t => {
+      const div = document.createElement("div");
+      div.className = "ticket " + t.priority + " " + t.status.replace(" ", "");
+      const h = document.createElement("h3");  h.textContent = t.title;
+      const p = document.createElement("p");   p.textContent = t.desc || "No details given.";
+      const m = document.createElement("div"); m.className = "meta";
+      m.textContent = t.priority + " priority · " + t.status + " · opened " + t.date;
+      div.append(h, p, m);
+
+      ["Open", "In progress", "Resolved"].forEach(s => {
+        if (s === t.status) return;
+        const b = document.createElement("button");
+        b.className = "plain"; b.textContent = "Mark " + s.toLowerCase();
+        b.onclick = () => { t.status = s; save(); show(); };
+        div.append(b);
+      });
+      const del = document.createElement("button");
+      del.className = "plain"; del.textContent = "Delete";
+      del.onclick = () => { tickets = tickets.filter(x => x.id !== t.id); save(); show(); };
+      div.append(del);
+      list.append(div);
+    });
+  }
+
+  document.getElementById("form").addEventListener("submit", e => {
+    e.preventDefault();
+    tickets.push({
+      id: Date.now(),
+      title: document.getElementById("title").value.trim(),
+      desc: document.getElementById("desc").value.trim(),
+      priority: document.getElementById("priority").value,
+      status: "Open",
+      date: new Date().toLocaleDateString()
+    });
+    save(); e.target.reset(); show();
+  });
+  document.getElementById("filter").addEventListener("change", show);
+  show();
+</script>
+</body>
+</html>
